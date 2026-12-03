@@ -2,48 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import CameraBubble from "@/components/CameraBubble";
-import { saveVideo } from "@/lib/store";
-import { useLanguage } from "@/components/LanguageProvider";
+import { useLanguage } from "./LanguageProvider";
+import { useApp, videoUrls } from "@/lib/store";
+import CameraBubble from "./CameraBubble";
 
 export default function RecorderPanel() {
-  const router = useRouter();
   const { t } = useLanguage();
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const cameraRef = useRef<HTMLVideoElement | null>(null);
+  const router = useRouter();
+  const { addVideo } = useApp();
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const [recording, setRecording] = useState(false);
-  const [cameraEnabled, setCameraEnabled] = useState(false);
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [seconds, setSeconds] = useState(0);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [camera, setCamera] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [folder, setFolder] = useState("Recordings");
-  const [saved, setSaved] = useState(false);
+  const [aiReady, setAiReady] = useState(false);
 
-  async function toggleCamera() {
-    if (cameraEnabled) {
-      cameraStream?.getTracks().forEach((track) => track.stop());
-      setCameraStream(null);
-      setCameraEnabled(false);
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      setCameraStream(stream);
-      setCameraEnabled(true);
-    } catch {
-      setError(t.recorder.cameraError);
-    }
-  }
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
 
   async function startRecording() {
     try {
       setError(null);
       setVideoUrl(null);
-      setSaved(false);
+      setAiReady(false);
+      setSeconds(0);
 
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: true,
@@ -59,8 +47,18 @@ export default function RecorderPanel() {
 
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: "video/webm" });
-        setVideoUrl(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        const video = addVideo({
+          title: t.recorder.defaultTitle,
+          duration: seconds,
+          folder: "My recordings"
+        });
+
+        videoUrls.set(video.id, url);
+        setVideoUrl(url);
+        setAiReady(true);
         stream.getTracks().forEach((track) => track.stop());
+        router.push(`/share/${video.id}`);
       };
 
       recorder.start();
@@ -76,136 +74,78 @@ export default function RecorderPanel() {
     setRecording(false);
   }
 
-  function download() {
-    if (!videoUrl) return;
-    const link = document.createElement("a");
-    link.href = videoUrl;
-    link.download = `${title || "recordai-recording"}.webm`;
-    link.click();
-  }
-
-  function saveRecording() {
-    if (!videoUrl) return;
-
-    const id = saveVideo({
-      title: title || t.recorder.untitled,
-      description: "",
-      duration: 0,
-      folder,
-      url: videoUrl,
-      aiSummary: t.recorder.aiText
-    });
-
-    setSaved(true);
-    router.push(`/share/${id}`);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (videoUrl) URL.revokeObjectURL(videoUrl);
-      cameraStream?.getTracks().forEach((track) => track.stop());
-    };
-  }, [videoUrl, cameraStream]);
-
   return (
     <div className="glass rounded-3xl p-6">
+      <CameraBubble enabled={camera && recording} />
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold">{t.recorder.title}</h2>
           <p className="mt-1 text-sm text-white/60">{t.recorder.subtitle}</p>
         </div>
-
         <span
           className={`rounded-full px-3 py-1 text-xs font-semibold ${
             recording ? "bg-red-500/20 text-red-300" : "bg-white/10 text-white/60"
           }`}
         >
-          {recording ? t.recorder.recording : t.recorder.ready}
+          {recording ? `${t.recorder.recording} • ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : t.recorder.ready}
         </span>
       </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-3">
-        <button
-          onClick={toggleCamera}
-          className={`glass rounded-xl p-4 text-sm transition ${
-            cameraEnabled ? "border-brand-500/60 text-white" : "text-white/65"
-          }`}
-        >
-          📷 {cameraEnabled ? t.recorder.cameraOn : t.recorder.camera}
-        </button>
-
+        <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
+          <input
+            type="checkbox"
+            checked={camera}
+            onChange={(event) => setCamera(event.target.checked)}
+            className="accent-brand-500"
+          />
+          {t.recorder.cameraBubble}
+        </label>
         <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
           <input type="checkbox" defaultChecked className="accent-brand-500" />
           {t.recorder.microphone}
         </label>
-
         <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
           <input type="checkbox" defaultChecked className="accent-brand-500" />
           {t.recorder.blur}
         </label>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder={t.recorder.titlePlaceholder}
-          className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm outline-none focus:border-brand-500"
-        />
-        <input
-          value={folder}
-          onChange={(event) => setFolder(event.target.value)}
-          placeholder={t.recorder.folderPlaceholder}
-          className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm outline-none focus:border-brand-500"
-        />
-      </div>
-
       <div className="mt-6 flex flex-wrap gap-3">
         {!recording ? (
           <button
             onClick={startRecording}
-            className="glow rounded-full bg-brand-500 px-6 py-3 font-semibold transition hover:bg-brand-600"
+            className="rounded-full bg-brand-500 px-6 py-3 font-semibold hover:bg-brand-600"
           >
             {t.recorder.start}
           </button>
         ) : (
           <button
             onClick={stopRecording}
-            className="rounded-full bg-red-500 px-6 py-3 font-semibold transition hover:bg-red-600"
+            className="rounded-full bg-red-500 px-6 py-3 font-semibold hover:bg-red-600"
           >
             {t.recorder.stop}
           </button>
         )}
-
-        <button
-          onClick={download}
-          disabled={!videoUrl}
-          className="glass rounded-full px-6 py-3 font-semibold disabled:opacity-40"
-        >
-          ⬇️ {t.recorder.download}
-        </button>
-
-        <button
-          onClick={saveRecording}
-          disabled={!videoUrl}
-          className="rounded-full bg-brand-500 px-6 py-3 font-semibold transition hover:bg-brand-600 disabled:opacity-40"
-        >
-          💾 {t.recorder.save}
-        </button>
       </div>
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
-      {saved && <p className="mt-4 text-sm text-green-400">{t.recorder.saved}</p>}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
         {videoUrl ? (
-          <video ref={videoRef} src={videoUrl} controls className="aspect-video w-full" />
+          <video src={videoUrl} controls className="aspect-video w-full" />
         ) : (
           <div className="grid aspect-video place-items-center text-white/40">{t.recorder.preview}</div>
         )}
       </div>
 
-      <CameraBubble stream={cameraStream} enabled={cameraEnabled} />
+      {aiReady && (
+        <div className="mt-6 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-5">
+          <h3 className="font-bold">🤖 {t.recorder.aiTitle}</h3>
+          <p className="mt-2 text-sm text-white/70">{t.recorder.aiText}</p>
+        </div>
+      )}
 
       <p className="mt-5 text-xs text-white/45">{t.recorder.consent}</p>
     </div>
