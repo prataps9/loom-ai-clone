@@ -1,17 +1,38 @@
-# RecordAI
+# RecordAI — Loom-style AI Screen Recorder
 
-A Loom-style AI screen-recording website built with Next.js, Tailwind CSS, and browser recording APIs.
+RecordAI is a complete client-side, Loom-inspired screen-recording web application built with Next.js, React, TypeScript, and Tailwind CSS.
 
 ## Features
 
-- Modern landing page with dark UI
-- Screen, camera, and microphone recorder UI
-- Real browser screen recording with download support
-- AI title, summary, chapters, and transcription UI
-- Embeddable floating recorder widget
-- Privacy-first recording controls and consent notice
+- Loom-style marketing website
+- Browser screen, tab, and window recording
+- Optional camera bubble preview
+- Microphone permission support
+- Recording preview and WebM download
+- Local video library with folders, search, and metadata
+- Dashboard with recording stats
+- Share page with comments, views, copy link, and AI panel
+- Video editor UI with trim timeline and details
+- Login and signup UI using local browser storage
+- Settings page with privacy and localization controls
 - English and Hindi localization
-- Vercel-ready Next.js App Router project
+- Embeddable floating recorder widget
+- Privacy-first recording flow
+
+## Pages
+
+| Route | Purpose |
+|---|---|
+| `/` | Marketing landing page |
+| `/recorder` | Create a new screen recording |
+| `/dashboard` | User dashboard and recent recordings |
+| `/library` | Video library, folders, and search |
+| `/share/[id]` | Public-style video share page |
+| `/editor` | Recording details and trim timeline |
+| `/login` | Sign in UI |
+| `/signup` | Create account UI |
+| `/settings` | Profile, language, and privacy settings |
+| `/widget` | Website widget installation |
 
 ## Run locally
 
@@ -31,11 +52,17 @@ npm start
 
 ## Deploy to Vercel
 
-1. Push this repository to GitHub.
-2. Open https://vercel.com/new
-3. Import the repository.
-4. Deploy with the default Next.js settings.
+1. Open https://vercel.com/new
+2. Import `prataps9/loom-ai-clone`
+3. Use the default Next.js settings
+4. Deploy
 
-## Important
+## Privacy
 
-Screen recording uses the browser permission prompt. The website does not secretly access a user’s screen; recording starts only after the user explicitly selects a screen, window, or tab and grants permission.
+RecordAI never secretly accesses a user’s screen, camera, or microphone. Browser permission is required before recording begins. Users choose exactly which screen, window, or browser tab to share.
+
+## Notes
+
+- Recordings are stored in the browser for the current session using object URLs.
+- Video metadata, folders, comments, and account preferences are stored in `localStorage`.
+- Connect an AI provider later to enable real automatic titles, summaries, chapters, and transcription.
