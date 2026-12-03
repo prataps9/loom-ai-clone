@@ -3,57 +3,53 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { setUser } from "@/lib/store";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useApp } from "@/lib/store";
 
 export default function LoginPage() {
-  const router = useRouter();
   const { t } = useLanguage();
+  const { login } = useApp();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  function signIn() {
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
     if (!email || !password) return;
-    setUser({ name: email.split("@")[0], email });
+    login(email);
     router.push("/dashboard");
   }
 
   return (
-    <section className="mx-auto max-w-md px-6 py-20">
-      <div className="glass rounded-3xl p-8">
+    <section className="mx-auto grid min-h-[80vh] max-w-md place-items-center px-6">
+      <form onSubmit={submit} className="glass w-full rounded-3xl p-8">
         <h1 className="text-2xl font-bold">{t.auth.loginTitle}</h1>
         <p className="mt-2 text-sm text-white/55">{t.auth.loginSubtitle}</p>
 
-        <label className="mt-6 block text-sm font-semibold">{t.auth.email}</label>
         <input
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 outline-none focus:border-brand-500"
+          placeholder={t.auth.email}
+          className="mt-6 w-full rounded-xl bg-white/5 px-4 py-3 text-sm outline-none"
         />
-
-        <label className="mt-4 block text-sm font-semibold">{t.auth.password}</label>
         <input
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 outline-none focus:border-brand-500"
+          placeholder={t.auth.password}
+          className="mt-3 w-full rounded-xl bg-white/5 px-4 py-3 text-sm outline-none"
         />
 
-        <button
-          onClick={signIn}
-          className="mt-6 w-full rounded-full bg-brand-500 py-3 font-semibold transition hover:bg-brand-600"
-        >
-          {t.auth.loginCta}
+        <button className="mt-5 w-full rounded-xl bg-brand-500 py-3 font-semibold hover:bg-brand-600">
+          {t.auth.login}
         </button>
 
         <p className="mt-5 text-center text-sm text-white/55">
-          {t.auth.noAccount} {" "}
-          <Link href="/signup" className="text-brand-500 hover:underline">
-            {t.auth.signup}
-          </Link>
+          {t.auth.noAccount}{" "}
+          <Link href="/signup" className="text-brand-500 hover:underline">{t.auth.signup}</Link>
         </p>
-      </div>
+      </form>
     </section>
   );
 }

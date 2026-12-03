@@ -3,65 +3,60 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { setUser } from "@/lib/store";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useApp } from "@/lib/store";
 
 export default function SignupPage() {
-  const router = useRouter();
   const { t } = useLanguage();
+  const { signup } = useApp();
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  function createAccount() {
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
     if (!name || !email || !password) return;
-    setUser({ name, email });
+    signup(name, email);
     router.push("/dashboard");
   }
 
   return (
-    <section className="mx-auto max-w-md px-6 py-20">
-      <div className="glass rounded-3xl p-8">
+    <section className="mx-auto grid min-h-[80vh] max-w-md place-items-center px-6">
+      <form onSubmit={submit} className="glass w-full rounded-3xl p-8">
         <h1 className="text-2xl font-bold">{t.auth.signupTitle}</h1>
         <p className="mt-2 text-sm text-white/55">{t.auth.signupSubtitle}</p>
 
-        <label className="mt-6 block text-sm font-semibold">{t.auth.name}</label>
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 outline-none focus:border-brand-500"
+          placeholder={t.auth.name}
+          className="mt-6 w-full rounded-xl bg-white/5 px-4 py-3 text-sm outline-none"
         />
-
-        <label className="mt-4 block text-sm font-semibold">{t.auth.email}</label>
         <input
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 outline-none focus:border-brand-500"
+          placeholder={t.auth.email}
+          className="mt-3 w-full rounded-xl bg-white/5 px-4 py-3 text-sm outline-none"
         />
-
-        <label className="mt-4 block text-sm font-semibold">{t.auth.password}</label>
         <input
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 outline-none focus:border-brand-500"
+          placeholder={t.auth.password}
+          className="mt-3 w-full rounded-xl bg-white/5 px-4 py-3 text-sm outline-none"
         />
 
-        <button
-          onClick={createAccount}
-          className="mt-6 w-full rounded-full bg-brand-500 py-3 font-semibold transition hover:bg-brand-600"
-        >
-          {t.auth.signupCta}
+        <button className="mt-5 w-full rounded-xl bg-brand-500 py-3 font-semibold hover:bg-brand-600">
+          {t.auth.signup}
         </button>
 
         <p className="mt-5 text-center text-sm text-white/55">
-          {t.auth.haveAccount} {" "}
-          <Link href="/login" className="text-brand-500 hover:underline">
-            {t.auth.login}
-          </Link>
+          {t.auth.haveAccount}{" "}
+          <Link href="/login" className="text-brand-500 hover:underline">{t.auth.login}</Link>
         </p>
-      </div>
+      </form>
     </section>
   );
 }
