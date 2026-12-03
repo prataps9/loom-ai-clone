@@ -6,17 +6,32 @@ import { useLanguage } from "./LanguageProvider";
 import { useApp, videoUrls } from "@/lib/store";
 import CameraBubble from "./CameraBubble";
 
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: any) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+};
+
 export default function RecorderPanel() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const { addVideo } = useApp();
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [liveText, setLiveText] = useState("");
+  const [speechEnabled, setSpeechEnabled] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aiReady, setAiReady] = useState(false);
 
@@ -26,12 +41,53 @@ export default function RecorderPanel() {
     return () => clearInterval(timer);
   }, [recording]);
 
+  function startSpeech() {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition || !speechEnabled) return;
+
+    const recognition: SpeechRecognitionLike = new SpeechRecognition();
+    recognition.lang = language === "hi" ? "hi-IN" : "en-IN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      let final = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) final += result[0].transcript + " ";
+        else interim += result[0].transcript;
+      }
+
+      if (final) setTranscript((current) => current + final);
+      setLiveText(interim);
+    };
+
+    recognition.onerror = () => {};
+    recognition.onend = () => {
+      if (recording) recognition.start();
+    };
+
+    recognition.start();
+    recognitionRef.current = recognition;
+  }
+
+  function stopSpeech() {
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    setLiveText("");
+  }
+
   async function startRecording() {
     try {
       setError(null);
       setVideoUrl(null);
       setAiReady(false);
       setSeconds(0);
+      setTranscript("");
 
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: true,
@@ -49,12 +105,18 @@ export default function RecorderPanel() {
         const blob = new Blob(chunksRef.current, { type: "video/webm" });
         const url = URL.createObjectURL(blob);
         const video = addVideo({
-          title: t.recorder.defaultTitle,
+          title: transcript
+            ? transcript.trim().slice(0, 60)
+            : t.recorder.defaultTitle,
           duration: seconds,
           folder: "My recordings"
         });
 
         videoUrls.set(video.id, url);
+        if (transcript) {
+          localStorage.setItem(`recordai-transcript-${video.id}`, transcript);
+        }
+
         setVideoUrl(url);
         setAiReady(true);
         stream.getTracks().forEach((track) => track.stop());
@@ -64,6 +126,7 @@ export default function RecorderPanel() {
       recorder.start();
       mediaRecorderRef.current = recorder;
       setRecording(true);
+      startSpeech();
     } catch {
       setError(t.recorder.permissionError);
     }
@@ -71,7 +134,16 @@ export default function RecorderPanel() {
 
   function stopRecording() {
     mediaRecorderRef.current?.stop();
+    stopSpeech();
     setRecording(false);
+  }
+
+  function downloadTranscript() {
+    const blob = new Blob([transcript], { type: "text/plain" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "recordai-transcript.txt";
+    link.click();
   }
 
   return (
@@ -88,11 +160,13 @@ export default function RecorderPanel() {
             recording ? "bg-red-500/20 text-red-300" : "bg-white/10 text-white/60"
           }`}
         >
-          {recording ? `${t.recorder.recording} • ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : t.recorder.ready}
+          {recording
+            ? `${t.recorder.recording} • ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+            : t.recorder.ready}
         </span>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
         <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
           <input
             type="checkbox"
@@ -103,12 +177,13 @@ export default function RecorderPanel() {
           {t.recorder.cameraBubble}
         </label>
         <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
-          <input type="checkbox" defaultChecked className="accent-brand-500" />
-          {t.recorder.microphone}
-        </label>
-        <label className="glass flex items-center gap-3 rounded-xl p-4 text-sm">
-          <input type="checkbox" defaultChecked className="accent-brand-500" />
-          {t.recorder.blur}
+          <input
+            type="checkbox"
+            checked={speechEnabled}
+            onChange={(event) => setSpeechEnabled(event.target.checked)}
+            className="accent-brand-500"
+          />
+          {t.recorder.speech}
         </label>
       </div>
 
@@ -137,6 +212,28 @@ export default function RecorderPanel() {
           <video src={videoUrl} controls className="aspect-video w-full" />
         ) : (
           <div className="grid aspect-video place-items-center text-white/40">{t.recorder.preview}</div>
+        )}
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-bold">🎙️ {t.recorder.transcriptTitle}</h3>
+          {transcript && (
+            <button
+              onClick={downloadTranscript}
+              className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20"
+            >
+              {t.recorder.downloadTranscript}
+            </button>
+          )}
+        </div>
+
+        <p className="mt-3 min-h-20 text-sm text-white/75">
+          {transcript}
+          <span className="text-white/40"> {liveText}</span>
+        </p>
+        {!transcript && !liveText && (
+          <p className="text-sm text-white/40">{t.recorder.transcriptEmpty}</p>
         )}
       </div>
 
