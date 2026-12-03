@@ -1,14 +1,13 @@
-export function createId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+export function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function formatNumber(value: number): string {
-  return new Intl.NumberFormat().format(value);
+export function uid() {
+  return Math.random().toString(36).slice(2, 10);
 }
 
-export function truncate(text: string, length = 80): string {
-  return text.length > length ? `${text.slice(0, length)}...` : text;
+export function formatDate(value: string) {
+  return new Date(value).toLocaleDateString();
 }

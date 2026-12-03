@@ -1,42 +1,53 @@
 "use client";
 
+import { useState } from "react";
 import { useLanguage } from "./LanguageProvider";
+import { useApp } from "@/lib/store";
 
 export default function FolderList({
-  folders,
   active,
   onSelect
 }: {
-  folders: string[];
   active: string;
   onSelect: (folder: string) => void;
 }) {
   const { t } = useLanguage();
+  const { folders, addFolder } = useApp();
+  const [newFolder, setNewFolder] = useState("");
 
   return (
     <div className="glass rounded-2xl p-4">
-      <h3 className="px-2 text-sm font-bold">{t.library.folders}</h3>
-      <div className="mt-3 space-y-1">
-        <button
-          onClick={() => onSelect("All")}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-            active === "All" ? "bg-brand-500/20 text-white" : "text-white/60 hover:bg-white/5"
-          }`}
-        >
-          📚 {t.library.all}
-        </button>
-
+      <h3 className="text-sm font-semibold">{t.library.folders}</h3>
+      <div className="mt-3 flex flex-wrap gap-2">
         {folders.map((folder) => (
           <button
             key={folder}
             onClick={() => onSelect(folder)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-              active === folder ? "bg-brand-500/20 text-white" : "text-white/60 hover:bg-white/5"
+            className={`rounded-full px-3 py-1.5 text-xs transition ${
+              active === folder ? "bg-brand-500" : "bg-white/10 hover:bg-white/20"
             }`}
           >
-            📁 {folder}
+            {folder}
           </button>
         ))}
+      </div>
+
+      <div className="mt-4 flex gap-2">
+        <input
+          value={newFolder}
+          onChange={(event) => setNewFolder(event.target.value)}
+          placeholder={t.library.newFolder}
+          className="w-full rounded-xl bg-white/5 px-3 py-2 text-sm outline-none"
+        />
+        <button
+          onClick={() => {
+            addFolder(newFolder);
+            setNewFolder("");
+          }}
+          className="rounded-xl bg-brand-500 px-3 text-sm font-semibold"
+        >
+          +
+        </button>
       </div>
     </div>
   );
