@@ -26,11 +26,25 @@ export type User = {
   email: string;
 };
 
+export type AppContextValue = {
+  user: User | null;
+  videos: Video[];
+  folders: string[];
+  comments: Comment[];
+  login: (email: string, name?: string) => User;
+  signup: (name: string, email: string) => User;
+  logout: () => void;
+  addVideo: (input: Omit<Video, "id" | "createdAt" | "views">) => Video;
+  deleteVideo: (id: string) => void;
+  addFolder: (name: string) => void;
+  addComment: (videoId: string, text: string) => void;
+};
+
 export const videoUrls = new Map<string, string>();
 
-const AppContext = createContext<ReturnType<typeof useAppValue> | null>(null);
+const AppContext = createContext<AppContextValue | null>(null);
 
-function useAppValue() {
+export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [videos, setVideos] = useState<Video[]>([]);
   const [folders, setFolders] = useState<string[]>(["All videos", "My recordings", "Team"]);
@@ -52,14 +66,19 @@ function useAppValue() {
     localStorage.setItem(key, JSON.stringify(value));
   }
 
-  function login(email: string, name?: string) {
-    const nextUser: User = { id: uid(), name: name || email.split("@")[0], email };
+  function login(email: string, name?: string): User {
+    const nextUser: User = {
+      id: uid(),
+      name: name || email.split("@")[0],
+      email
+    };
+
     setUser(nextUser);
     persist("recordai-user", nextUser);
     return nextUser;
   }
 
-  function signup(name: string, email: string) {
+  function signup(name: string, email: string): User {
     return login(email, name);
   }
 
@@ -68,35 +87,38 @@ function useAppValue() {
     localStorage.removeItem("recordai-user");
   }
 
-  function addVideo(input: Omit<Video, "id" | "createdAt" | "views">) {
+  function addVideo(input: Omit<Video, "id" | "createdAt" | "views">): Video {
     const video: Video = {
       ...input,
       id: uid(),
       createdAt: new Date().toISOString(),
       views: 0
     };
-    const next = [video, ...videos];
-    setVideos(next);
-    persist("recordai-videos", next);
+
+    const nextVideos = [video, ...videos];
+    setVideos(nextVideos);
+    persist("recordai-videos", nextVideos);
     return video;
   }
 
   function deleteVideo(id: string) {
-    const next = videos.filter((video) => video.id !== id);
-    setVideos(next);
-    persist("recordai-videos", next);
+    const nextVideos = videos.filter((video) => video.id !== id);
+    setVideos(nextVideos);
+    persist("recordai-videos", nextVideos);
     videoUrls.delete(id);
   }
 
   function addFolder(name: string) {
     if (!name || folders.includes(name)) return;
-    const next = [...folders, name];
-    setFolders(next);
-    persist("recordai-folders", next);
+
+    const nextFolders = [...folders, name];
+    setFolders(nextFolders);
+    persist("recordai-folders", nextFolders);
   }
 
   function addComment(videoId: string, text: string) {
     if (!text.trim()) return;
+
     const comment: Comment = {
       id: uid(),
       videoId,
@@ -104,12 +126,13 @@ function useAppValue() {
       text,
       createdAt: new Date().toISOString()
     };
-    const next = [comment, ...comments];
-    setComments(next);
-    persist("recordai-comments", next);
+
+    const nextComments = [comment, ...comments];
+    setComments(nextComments);
+    persist("recordai-comments", nextComments);
   }
 
-  return {
+  const value: AppContextValue = {
     user,
     videos,
     folders,
@@ -122,15 +145,16 @@ function useAppValue() {
     addFolder,
     addComment
   };
-}
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const value = useAppValue();
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function useApp() {
+export function useApp(): AppContextValue {
   const context = useContext(AppContext);
-  if (!context) throw new Error("useApp must be used inside AppProvider");
+
+  if (!context) {
+    throw new Error("useApp must be used inside AppProvider");
+  }
+
   return context;
 }
